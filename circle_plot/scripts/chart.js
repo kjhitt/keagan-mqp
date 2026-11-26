@@ -2,6 +2,11 @@ import * as d3 from "https://cdn.jsdelivr.net/npm/d3@7/+esm";
 import {width, height, colorRange, colorDomain} from "./constants.js";
 import {sorted, unsorted} from "./lengths.js";
 
+/* Thing that would make sorting + etc. a lot faster: keep all of the data as global variables here
+*  and only reset it on file upload, while having the actual chart handling be separate from the
+*  data handling. 
+*/
+
 export default function makeChart(data, header, options={}) {
     const {
         sort = false,
@@ -145,26 +150,25 @@ export default function makeChart(data, header, options={}) {
             }
         }
     }
+    
+    type === "arc" ? drawPie(svg, header, arcsArray, lengths, colorMap) : drawStack(svg, header, arcsArray, lengths, colorMap);
+    
 
-    const pie = d3.pie().sort(null) //cancel sorting
+    // Append the SVG element.
+    scriptcontainer.append(svg.node());
+}
+
+function drawPie(svg, header, arcsArray, lengths, colorMap) {
+    //puts pie chart in center of svg
+    const g = svg.append("g").attr("transform", `translate(${500}, ${500})`);
+
+    const pie = d3.pie().sort(null)
 
     for (let i = 0; i < header.length; i++) {
         arcsArray[i] = d3.arc()
             .innerRadius(400 - 25 * (i + 1))
             .outerRadius(400 - 25 * i);
     }
-
-    const g = svg.append("g") //puts pie chart in center of svg
-        .attr("transform", `translate(${500}, ${500})`);
-    
-    //initial label
-    svg.append("text")
-            .attr("x", width - 275)
-            .attr("y", height / 2 - 400)
-            .attr("text-anchor", "left")
-            .attr("fill", "black")
-            .attr("font-weight", "bold")
-            .text("Genomes:");
 
     //creates arcs for each bacteria
     for (let i = 0; i < header.length; i++) {
@@ -178,16 +182,26 @@ export default function makeChart(data, header, options={}) {
             .attr("fill", (d, j) => colorMap[i][j])
             .attr("stroke", (d, j) => colorMap[i][j])
             .attr("stroke-width", 1);
-
-        //labels from outside to inside
-        svg.append("text")
-            .attr("x", width - 275)
-            .attr("y", height / 2 - 400 + 25 * (i + 1))
-            .attr("text-anchor", "left")
-            .attr("fill", "black")
-            .text(i === 0 ? "Reference: " + header[i] : header[i]);
     }
+}
 
-    // Append the SVG element.
-    container.append(svg.node());
+function drawStack(svg, header, arcsArray, lengths, colorMap) {
+    for (let i = 0; i < header.length; i++) {
+        let totalLength = Math.sumPrecise(lengths[i]);
+        let ratio = 900/totalLength;
+        let runningTotal = 0;
+
+        for (let j = 0; j < lengths[i].length; j++) {
+            svg.append("rect")
+                .attr("x", runningTotal)
+                .attr("y", 200 + 25 * i)
+                .attr("width", lengths[i][j] * ratio)
+                .attr("height", 25)
+                .attr("fill", colorMap[i][j])
+                .attr("stroke", colorMap[i][j])
+                .attr("stroke-width", 1);
+
+            runningTotal += lengths[i][j] * ratio;
+        }
+    }
 }
