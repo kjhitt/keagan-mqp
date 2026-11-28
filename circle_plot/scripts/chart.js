@@ -7,25 +7,36 @@ import {sorted, unsorted} from "./lengths.js";
 *  data handling. 
 */
 
-export default function makeChart(data, header, options={}) {
+//ref genome data
+var starts = []; //array to hold where each protein starts
+var ends = []; //array to hold where each protein ends
+//all genome data - 2D arrays
+var identities = []; //% identity for each protein per comp genome
+var colorMap = []; //array to hold colors for each protein
+var arcsArray = []; //array to hold the arcs to draw portions of
+//other necessary variables to keep track of
+var header;
+var minIdentity;
+var maxIdentity;
+var fileData;
+
+//handles file data, then draws chart
+export function makeChart(data, newHeader, options={}) {
     const {
         sort = false,
         cutoff = 0,
         type = "arc"
     } = options;
-    // Create the SVG container.
-    const svg = d3.create("svg")
-        .attr("width", width)
-        .attr("height", height)
-        .attr("id", "chart");
 
     //reference genome data
-    var starts = []; //array to hold where each protein starts
-    var ends = []; //array to hold where each protein ends
+    starts = [];
+    ends = [];
     //all genome data - 2D arrays
-    var identities = []; //% identity for each protein per comp genome
-    var colorMap = [];
-    var arcsArray = [];
+    identities = [];
+    colorMap = [];
+    arcsArray = [];
+    header = newHeader;
+    fileData = data;
 
     for (let i = 0; i < header.length; i++) {
         if (i != 0) {
@@ -43,12 +54,12 @@ export default function makeChart(data, header, options={}) {
             identities[i - 1].push(identity);
         }
     });
-    console.log(identities);
+    //console.log(identities);
 
     //change color domain to fit within the bounds of the data
     //flat: concatenates all subarrays, filter: removes empties
-    let minIdentity = d3.min(identities.flat().filter(d => d !== ''));
-    let maxIdentity = d3.max(identities.flat().filter(d => d !== ''));
+    minIdentity = d3.min(identities.flat().filter(d => d !== ''));
+    maxIdentity = d3.max(identities.flat().filter(d => d !== ''));
     //TODO: fix if the rounding causes one number to be equal to the next number
     //adds new numbers to the color domain
     for (let i = 1; i < colorDomain.length; i++) {
@@ -56,106 +67,8 @@ export default function makeChart(data, header, options={}) {
         domainPos = Math.round(domainPos * 100) / 100; //round to 2 decimal places
         colorDomain[i] = domainPos; //note for later: modifying this could cause errors if i wanted to use colorDomain for some other function
     }
-    console.log(colorDomain);
 
-    //once domain is created, can remove identities below cutoff
-    if (cutoff > minIdentity) {
-        for (let i = 0; i < identities.length; i++) {
-            for (let j = 0; j < identities[i].length; j++) {
-                if (identities[i][j] !== '' && Number(identities[i][j]) < cutoff) {
-                    identities[i][j] = '';
-                }
-            }
-        }
-    }
-
-    //create legend for the color domain
-    svg.append("text")
-        .attr("x", 100)
-        .attr("y", 20 + 30)
-        .attr("text-anchor", "left")
-        .attr("fill", "black")
-        .text("Percent Identity: ");
-
-    //legend boxes
-    for (let i = 0; i < colorDomain.length; i++) {
-        svg.append("rect")
-            .attr("x", 225 + i * 50)
-            .attr("y", 20)
-            .attr("width", 50)
-            .attr("height", 50)
-            .attr("fill", colorRange[i]);
-        
-        svg.append("text")
-            .attr("x", 225 + i * 50 + 25)
-            .attr("y", 20 + 30)
-            .attr("text-anchor", "middle")
-            .attr("fill", i < 4 ? "black" : "white")
-            .text(colorDomain[i]);
-    }
-    svg.append("rect")
-        .attr("x", 225)
-        .attr("y", 20)
-        .attr("width", 50 * colorDomain.length)
-        .attr("height", 50)
-        .attr("stroke", "black")
-        .attr("stroke-width", 2)
-        .attr("fill", "none");
-
-    var lengths = [];
-
-    if (sort === false) {
-        lengths = unsorted(starts, ends, header.length);
-    } else {
-        [lengths, identities] = sorted(data, identities, starts, ends, header.length);
-    }
-
-    var color = d3.scaleLinear()
-        .domain(colorDomain)
-        .range(colorRange);
-
-    //can now determine colors corresponding to sequence identity
-    for (let i = 0; i < header.length; i++) {
-        for (let j = 0; j < lengths[i].length; j++) {
-            if (!sort && j % 2 === 0) { //if sorted by genome, every other length is white
-                colorMap[i].push("white");
-            } else {
-                if (i === 0) {
-                    if (sort) {
-                        if (j === 0) {
-                            colorMap[i].push("black"); //only two segments, the coding genes and everything else
-                        } else {
-                            colorMap[i].push("white");
-                        }
-                    } else {
-                        colorMap[i].push("black"); //always 100% for reference
-                    }
-                } else {
-                    let k = 0; 
-
-                    if (!sort) {
-                        k = Math.floor(j / 2); //index for the identities skips every other length (white space)
-                    } else {
-                        k = j //index puts white space at the end
-                    }
-
-                    //have to color according to scale (and always white if 0% sequence identity)
-                    if (identities[i - 1][k] === '') {
-                        colorMap[i].push("white");
-                    } else {
-                        let identity = identities[i - 1][k];
-                        colorMap[i].push(color(identity));
-                    }
-                }
-            }
-        }
-    }
-    
-    type === "arc" ? drawPie(svg, header, arcsArray, lengths, colorMap) : drawStack(svg, header, arcsArray, lengths, colorMap);
-    
-
-    // Append the SVG element.
-    scriptcontainer.append(svg.node());
+    drawChart(options);
 }
 
 function drawPie(svg, header, arcsArray, lengths, colorMap) {
@@ -204,4 +117,125 @@ function drawStack(svg, header, arcsArray, lengths, colorMap) {
             runningTotal += lengths[i][j] * ratio;
         }
     }
+}
+
+//just draws the chart, doesn't do any operations on the file
+export function drawChart(options={}) {
+    const {
+        sort = false,
+        cutoff = 0,
+        type = "arc"
+    } = options;
+    
+    // Create the SVG container.
+    const svg = d3.create("svg")
+        .attr("width", width)
+        .attr("height", height)
+        .attr("id", "chart");
+
+    //once domain is created, can remove identities below cutoff
+    var tempIdentities = structuredClone(identities);
+    if (cutoff > minIdentity) {
+        for (let i = 0; i < identities.length; i++) {
+            for (let j = 0; j < identities[i].length; j++) {
+                if (identities[i][j] !== '' && Number(identities[i][j]) < cutoff) {
+                    tempIdentities[i][j] = '';
+                }
+            }
+        }
+    }
+
+    //create legend for the color domain
+    svg.append("text")
+        .attr("x", 100)
+        .attr("y", 20 + 30)
+        .attr("text-anchor", "left")
+        .attr("fill", "black")
+        .text("Percent Identity: ");
+
+    //legend boxes
+    for (let i = 0; i < colorDomain.length; i++) {
+        svg.append("rect")
+            .attr("x", 225 + i * 50)
+            .attr("y", 20)
+            .attr("width", 50)
+            .attr("height", 50)
+            .attr("fill", colorRange[i]);
+        
+        svg.append("text")
+            .attr("x", 225 + i * 50 + 25)
+            .attr("y", 20 + 30)
+            .attr("text-anchor", "middle")
+            .attr("fill", i < 4 ? "black" : "white")
+            .text(colorDomain[i]);
+    }
+    svg.append("rect")
+        .attr("x", 225)
+        .attr("y", 20)
+        .attr("width", 50 * colorDomain.length)
+        .attr("height", 50)
+        .attr("stroke", "black")
+        .attr("stroke-width", 2)
+        .attr("fill", "none");
+
+    var lengths = [];
+
+    if (sort === false) {
+        lengths = unsorted(starts, ends, header.length);
+    } else {
+        [lengths, tempIdentities] = sorted(fileData, tempIdentities, starts, ends, header.length);
+    }
+
+    var color = d3.scaleLinear()
+        .domain(colorDomain)
+        .range(colorRange);
+
+    //reset colorMap
+    colorMap = [];
+    for (let i = 0; i < header.length; i++) {
+        colorMap.push([]);
+    }
+
+    //can now determine colors corresponding to sequence identity
+    for (let i = 0; i < header.length; i++) {
+        for (let j = 0; j < lengths[i].length; j++) {
+            if (!sort && j % 2 === 0) { //if sorted by genome, every other length is white
+                colorMap[i].push("white");
+            } else {
+                if (i === 0) {
+                    if (sort) {
+                        if (j === 0) {
+                            colorMap[i].push("black"); //only two segments, the coding genes and everything else
+                        } else {
+                            colorMap[i].push("white");
+                        }
+                    } else {
+                        colorMap[i].push("black"); //always 100% for reference
+                    }
+                } else {
+                    let k = 0; 
+
+                    if (!sort) {
+                        k = Math.floor(j / 2); //index for the identities skips every other length (white space)
+                    } else {
+                        k = j //index puts white space at the end
+                    }
+
+                    //have to color according to scale (and always white if 0% sequence identity)
+                    if (tempIdentities[i - 1][k] === '') {
+                        colorMap[i].push("white");
+                    } else {
+                        let identity = tempIdentities[i - 1][k];
+                        colorMap[i].push(color(identity));
+                    }
+                }
+            }
+        }
+    }
+    
+    type === "arc" ? drawPie(svg, header, arcsArray, lengths, colorMap) : drawStack(svg, header, arcsArray, lengths, colorMap);
+    
+
+    // Append the SVG element.
+    scriptcontainer.append(svg.node());
 }

@@ -1,6 +1,6 @@
 import * as d3 from "https://cdn.jsdelivr.net/npm/d3@7/+esm";
 import * as XLSX from "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/+esm";
-import makeChart from "./scripts/chart.js";
+import {makeChart, drawChart} from "./scripts/chart.js";
 import makeTable from "./scripts/table.js";
 
 console.log("d3 version", d3.version); // test that d3 loaded
@@ -63,20 +63,21 @@ function handleSort(e) {
     toSort = e.target.checked;
     
     d3.select('#chart').remove();
-    makeChart(fileData, header, {sort: toSort, cutoff: cutoff, type: chart ? "stack" : "arc"});
+    drawChart({sort: toSort, cutoff: cutoff, type: chart ? "stack" : "arc"});
 }
 
 function handleCutoff(e) {
     cutoff = Number(e.target.value);
+
     d3.select('#chart').remove();
-    makeChart(fileData, header, {sort: toSort, cutoff: cutoff, type: chart ? "stack" : "arc"});
+    drawChart({sort: toSort, cutoff: cutoff, type: chart ? "stack" : "arc"});
 }
 
 function handleChart(e) {
     chart = e.target.checked;
 
     d3.select('#chart').remove();
-    makeChart(fileData, header, {sort: toSort, cutoff: cutoff, type: chart ? "stack" : "arc"});
+    drawChart({sort: toSort, cutoff: cutoff, type: chart ? "stack" : "arc"});
 }
 
 document.getElementById('fileInput').addEventListener('change', handleFileUpload);
