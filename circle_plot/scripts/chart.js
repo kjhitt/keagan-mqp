@@ -18,15 +18,22 @@ var arcsArray = []; //array to hold the arcs to draw portions of
 var header;
 var minIdentity;
 var maxIdentity;
-var fileData;
+var savedOptions = {}; //so that options save for re-drawing with the table
 
 //handles file data, then draws chart
 export function makeChart(data, newHeader, options={}) {
-    const {
+    delete savedOptions.order;
+
+    savedOptions = {
+        ...savedOptions,
+        ...options //merges options with the previously saved options (if it exists)
+    }
+    
+    const { //save options again! note - won't save defaults if not specified
         sort = false,
         cutoff = 0,
         type = "arc"
-    } = options;
+    } = savedOptions;
 
     //reference genome data
     starts = [];
@@ -36,7 +43,6 @@ export function makeChart(data, newHeader, options={}) {
     colorMap = [];
     arcsArray = [];
     header = newHeader;
-    fileData = data;
 
     for (let i = 0; i < header.length; i++) {
         if (i != 0) {
@@ -98,7 +104,7 @@ function drawPie(svg, header, arcsArray, lengths, colorMap) {
     }
 }
 
-function drawStack(svg, header, arcsArray, lengths, colorMap) {
+function drawStack(svg, header, lengths, colorMap) {
     for (let i = 0; i < header.length; i++) {
         let totalLength = Math.sumPrecise(lengths[i]);
         let ratio = 900/totalLength;
@@ -121,11 +127,48 @@ function drawStack(svg, header, arcsArray, lengths, colorMap) {
 
 //just draws the chart, doesn't do any operations on the file
 export function drawChart(options={}) {
-    const {
+    savedOptions = {
+        ...savedOptions,
+        ...options //merges options with the previously saved options (if it exists)
+    }
+    
+    const { //save options again! note - won't save defaults if not specified
         sort = false,
         cutoff = 0,
-        type = "arc"
-    } = options;
+        type = "arc",
+        order = header //adding this to drawChart because order should always be default anyways when making chart
+    } = savedOptions;
+
+    console.log("header: ", header);
+    console.log("identities: ", identities);
+    //table has been sorted, change order of data
+    if (order !== header) {
+        var reorder = Array(header.length).fill(-1); //mapping to reorder each 2D array and the header
+
+        for (let i = 0; i < header.length; i++) {
+            for (let j = 0; j < order.length; j++) {
+                if (header[i] === order[j]) {
+                    reorder[j] = i; //position in original array
+                }
+            }
+        }
+
+        //function to reorder an array with the new order  
+        function changeOrder(array) {
+            const copy = [...array];
+            for (let i = 0; i < array.length; i++) {
+                array[i] = copy[reorder[i]]; //sets position to whatever the order should be
+            }
+        }
+
+        //now reorder the identities array and header
+        changeOrder(header);
+        identities.unshift([]); //needs to be correct length for changeOrder to work
+        changeOrder(identities);
+        identities.shift();
+    }
+    console.log("header 2: ", header);
+    console.log("identities 2: ", identities);
     
     // Create the SVG container.
     const svg = d3.create("svg")
@@ -183,7 +226,7 @@ export function drawChart(options={}) {
     if (sort === false) {
         lengths = unsorted(starts, ends, header.length);
     } else {
-        [lengths, tempIdentities] = sorted(fileData, tempIdentities, starts, ends, header.length);
+        [lengths, tempIdentities] = sorted(tempIdentities, starts, ends, header.length);
     }
 
     var color = d3.scaleLinear()
@@ -233,7 +276,7 @@ export function drawChart(options={}) {
         }
     }
     
-    type === "arc" ? drawPie(svg, header, arcsArray, lengths, colorMap) : drawStack(svg, header, arcsArray, lengths, colorMap);
+    type === "arc" ? drawPie(svg, header, arcsArray, lengths, colorMap) : drawStack(svg, header, lengths, colorMap);
     
 
     // Append the SVG element.

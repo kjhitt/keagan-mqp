@@ -1,7 +1,7 @@
 import * as d3 from "https://cdn.jsdelivr.net/npm/d3@7/+esm";
 import * as XLSX from "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/+esm";
 import {makeChart, drawChart} from "./scripts/chart.js";
-import makeTable from "./scripts/table.js";
+import {makeTable, sortTable} from "./scripts/table.js";
 
 console.log("d3 version", d3.version); // test that d3 loaded
 
@@ -84,3 +84,4 @@ document.getElementById('fileInput').addEventListener('change', handleFileUpload
 document.getElementById('sortCheckbox').addEventListener('change', handleSort);
 document.getElementById('cutoffInput').addEventListener('input', handleCutoff);
 document.getElementById('chartInput').addEventListener('input', handleChart);
+sortTable(); //makes table sortable

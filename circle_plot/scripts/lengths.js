@@ -21,7 +21,7 @@ export function unsorted(starts, ends, genomes) {
 }
 
 //function for lengths if sorted by percent identity
-export function sorted(data, identities, starts, ends, genomes) {
+export function sorted(identities, starts, ends, genomes) {
     var lengths = [];
     var refLengthWhite = Number(starts[0]); //initial white space
     var refLengthBlack = 0;
